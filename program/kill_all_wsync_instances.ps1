@@ -3,7 +3,7 @@ $wsyncProcesses = Get-Process -Name "Wsync" -ErrorAction SilentlyContinue
 
 if ($wsyncProcesses.Count -eq 0) {
     Write-Host "No Wsync instances are running."
-    exit 0
+    return
 }
 
 if ($wsyncProcesses.Count -eq 1) {
@@ -23,7 +23,7 @@ while ($stopwatch.Elapsed.TotalSeconds -lt 5) {
     $stillRunning = Get-Process -Name "Wsync" -ErrorAction SilentlyContinue
     if ($stillRunning.Count -eq 0) {
         Write-Host "All Wsync instances closed gracefully."
-        exit 0
+        return
     }
     Start-Sleep -Milliseconds 100
 }

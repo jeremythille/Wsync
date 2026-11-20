@@ -69,7 +69,9 @@ public partial class MainWindow : Window
                 Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
                 "/tmp",
                 config.ExcludedFoldersFromSync,
-                config.WinScpPath
+                config.WinScpPath,
+                config.ExcludedExtensionsFromSync,
+                config.ExcludedFilesFromSync
             );
 
             if (!testService.IsWinScpVersionValid())
@@ -698,14 +700,14 @@ public partial class MainWindow : Window
             var ftpConfig = config.Ftp;
 
             // Create WinSCP service
-            // Note: WinScpService builds its own extension exclusion list from SyncConstants
-            // to avoid a bug where config.ExcludedExtensionsFromSync gets mutated with analysis extensions
             var winScpService = new WinScpService(
                 ftpConfig,
                 selectedProject.LocalPath,
                 selectedProject.FtpRemotePath,
                 config.ExcludedFoldersFromSync,
-                config.WinScpPath);
+                config.WinScpPath,
+                config.ExcludedExtensionsFromSync,
+                config.ExcludedFilesFromSync);
 
             // Track the service for cancellation
             _currentWinScpService = winScpService;

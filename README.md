@@ -13,7 +13,7 @@ A tiny, minimal Windows desktop application for synchronizing files between your
   - **Full**: Analyzes all files recursively
   - **Quick**: Analyzes only root + 1 level deep (fast decision)
   - **Git**: Compares latest git commits
-- ⚡ Fast timestamp-based comparison (no hashing)
+- ⚡ Fast timestamp-based analysis with checksum-verified synchronization
 - 🔒 Credentials stored securely (local config file)
 - 🔧 **WinSCP-powered sync**: Reliable file synchronization with automatic file deletion and proper permission handling
 
@@ -132,7 +132,9 @@ Edit `config.json5`:
 
 The sync engine uses **WinSCP's synchronization** with the following behavior:
 
-- **Time or size comparison** (`-criteria=either`): Files are synced if either modification time or file size differs (catches content changes even with same timestamp)
+- **Timestamp and checksum comparison** (`-criteria=time,checksum`): Files are synced when their modification times or contents differ, including same-size content changes
+- **Mirror mode** (`-mirror`): The destination becomes an exact copy of the source — source files are transferred even when the destination copy has a newer timestamp (otherwise past uploads would permanently block those files)
+- **Preserved modification times** (`-preservetime`): Transferred files keep the source modification time so later comparisons do not report them as newer
 - **Automatic file deletion** (`-delete` flag): Files deleted locally/remotely are also deleted on the other side
 - **Error tolerance** (`batch continue`): Continues syncing even if some files fail
 - **Git object handling**: `.git/objects` files have their read-only attribute removed before sync to allow proper deletion

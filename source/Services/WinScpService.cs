@@ -14,6 +14,7 @@ public class WinScpService
     private readonly string _localPath;
     private readonly string _remotePath;
     private readonly List<string> _excludedExtensions;
+    private readonly List<string> _excludedFilesFromSync;
     private readonly List<string> _excludedFoldersFromSync;
     private readonly string? _winscpPath;
     private Action<string>? _statusCallback;
@@ -24,7 +25,9 @@ public class WinScpService
         string localPath,
         string remotePath,
         List<string>? excludedFoldersFromSync = null,
-        string? winscpPath = null)
+        string? winscpPath = null,
+        List<string>? excludedExtensionsFromSync = null,
+        List<string>? excludedFilesFromSync = null)
     {
         _ftpConfig = ftpConfig;
         // Normalize local paths using Windows convention (backslashes)
@@ -32,10 +35,18 @@ public class WinScpService
         _localPath = Path.GetFullPath(localPath);  // Windows format with backslashes
         _remotePath = remotePath.Replace("\\", "/");  // Unix format with forward slashes
         
-        // Build excluded extensions purely from SyncConstants defaults
-        // (Config-level extension exclusions were unreliable due to list mutation bug)
         _excludedExtensions = new List<string>(SyncConstants.DefaultExcludedExtensionsFromSync);
+        if (excludedExtensionsFromSync != null)
+        {
+            _excludedExtensions.AddRange(excludedExtensionsFromSync);
+        }
         Log($"Excluded extensions from sync ({_excludedExtensions.Count}): [{string.Join(", ", _excludedExtensions)}]");
+
+        _excludedFilesFromSync = new List<string>(SyncConstants.DefaultExcludedFilesFromSync);
+        if (excludedFilesFromSync != null)
+        {
+            _excludedFilesFromSync.AddRange(excludedFilesFromSync);
+        }
         
         // Combine default excluded folders (from sync) with config-provided folders
         _excludedFoldersFromSync = new List<string>(SyncConstants.DefaultExcludedFoldersFromSync);
@@ -181,15 +192,19 @@ public class WinScpService
         {
             // Sync local to remote: synchronize remote <local_path> <remote_path>
             // -delete: removes files on remote that don't exist locally
-            // -criteria=checksum: compare by checksum (most reliable; md5sum bug that caused "Invalid access to memory" was fixed in WinSCP 6.5.4)
-            sb.AppendLine($"synchronize remote -delete -criteria=checksum -filemask=\"{filemask}\" \"{_localPath}\" \"{_remotePath}\"");
+            // -mirror: also transfer local files whose timestamp is OLDER than the remote's
+            //          (without it, WinSCP only uploads newer files, so past uploads that
+            //          stamped newer remote timestamps would block those files forever)
+            // Compare timestamps and checksums, and preserve the source timestamp on transferred files.
+            sb.AppendLine($"synchronize remote -delete -mirror -criteria=time,checksum -preservetime -filemask=\"{filemask}\" \"{_localPath}\" \"{_remotePath}\"");
         }
         else
         {
             // Sync remote to local: synchronize local <local_path> <remote_path>
             // -delete: removes files locally that don't exist on remote
-            // -criteria=checksum: compare by checksum (most reliable; md5sum bug that caused "Invalid access to memory" was fixed in WinSCP 6.5.4)
-            sb.AppendLine($"synchronize local -delete -criteria=checksum -filemask=\"{filemask}\" \"{_localPath}\" \"{_remotePath}\"");
+            // -mirror: also transfer remote files whose timestamp is OLDER than the local's
+            // Compare timestamps and checksums, and preserve the source timestamp on transferred files.
+            sb.AppendLine($"synchronize local -delete -mirror -criteria=time,checksum -preservetime -filemask=\"{filemask}\" \"{_localPath}\" \"{_remotePath}\"");
         }
 
         sb.AppendLine();
@@ -230,8 +245,21 @@ public class WinScpService
             exclusions.Add($"{folder}/");
         }
 
+        // Add excluded filenames, matching the name at any directory depth
+        foreach (var fileName in _excludedFilesFromSync
+            .Where(fileName => !string.IsNullOrWhiteSpace(fileName))
+            .Select(fileName => fileName.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            exclusions.Add(fileName);
+        }
+
         // Add excluded extensions
-        foreach (var ext in _excludedExtensions)
+        foreach (var ext in _excludedExtensions
+            .Where(ext => !string.IsNullOrWhiteSpace(ext))
+            .Select(ext => ext.Trim().TrimStart('.'))
+            .Where(ext => ext.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase))
         {
             exclusions.Add($"*.{ext}");
         }
