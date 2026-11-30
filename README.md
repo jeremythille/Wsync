@@ -132,6 +132,7 @@ Edit `config.json5`:
 
 The sync engine uses **WinSCP's synchronization** with the following behavior:
 
+- **Git garbage collection before uploads**: Before syncing local files to FTP, Wsync runs `git gc --aggressive --prune=now` in the local project. Git must be installed and the project must be inside a Git repository; if the command fails, the upload is stopped and the error is reported.
 - **Timestamp and checksum comparison** (`-criteria=time,checksum`): Files are synced when their modification times or contents differ, including same-size content changes
 - **Mirror mode** (`-mirror`): The destination becomes an exact copy of the source — source files are transferred even when the destination copy has a newer timestamp (otherwise past uploads would permanently block those files)
 - **Preserved modification times** (`-preservetime`): Transferred files keep the source modification time so later comparisons do not report them as newer

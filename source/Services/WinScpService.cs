@@ -143,11 +143,82 @@ public class WinScpService
     public async Task SyncToFtpAsync(Action<string>? progressCallback = null)
     {
         // Before sync, remove ReadOnly attributes from all .git/objects files
-        // This allows WinSCP to delete them if needed during sync
+        // This allows Git to repack them and WinSCP to delete them during sync
         await RemoveReadOnlyAttributesAsync(progressCallback);
+        await RunGitGcAsync(progressCallback);
         
         var script = GenerateScript(isUpload: true);
         await ExecuteScriptAsync(script, progressCallback);
+    }
+
+    private async Task RunGitGcAsync(Action<string>? progressCallback)
+    {
+        const string command = "git gc --aggressive --prune=now";
+        progressCallback?.Invoke($"Running {command}...");
+        Log($"Running '{command}' in {_localPath}");
+
+        var processInfo = new ProcessStartInfo
+        {
+            FileName = "git",
+            WorkingDirectory = _localPath,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        processInfo.ArgumentList.Add("gc");
+        processInfo.ArgumentList.Add("--aggressive");
+        processInfo.ArgumentList.Add("--prune=now");
+
+        using var process = Process.Start(processInfo)
+            ?? throw new InvalidOperationException("Failed to start Git for pre-sync garbage collection.");
+        _currentProcess = process;
+
+        try
+        {
+            var standardOutputTask = process.StandardOutput.ReadToEndAsync();
+            var standardErrorTask = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+
+            var standardOutput = await standardOutputTask;
+            var standardError = await standardErrorTask;
+            if (!string.IsNullOrWhiteSpace(standardOutput))
+            {
+                Log($"git gc output: {standardOutput.Trim()}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(standardError))
+            {
+                Log($"git gc diagnostic output: {standardError.Trim()}");
+            }
+
+            if (process.ExitCode != 0)
+            {
+                var details = standardError.Trim();
+                if (!string.IsNullOrWhiteSpace(standardOutput))
+                {
+                    details = string.IsNullOrWhiteSpace(details)
+                        ? standardOutput.Trim()
+                        : $"{details}{Environment.NewLine}{standardOutput.Trim()}";
+                }
+
+                var message = $"'{command}' failed with exit code {process.ExitCode}.";
+                if (!string.IsNullOrWhiteSpace(details))
+                {
+                    message += $" {details}";
+                }
+
+                Log(message);
+                throw new InvalidOperationException(message);
+            }
+        }
+        finally
+        {
+            _currentProcess = null;
+        }
+
+        Log("Git garbage collection completed successfully.");
+        progressCallback?.Invoke("Git garbage collection completed.");
     }
 
     /// <summary>
@@ -543,7 +614,7 @@ public class WinScpService
         {
             try
             {
-                Log("⏹ Stopping WinSCP transfer...");
+                Log("⏹ Stopping current sync process...");
                 _currentProcess.Kill();
                 _currentProcess.WaitForExit();
                 Log("Transfer stopped");

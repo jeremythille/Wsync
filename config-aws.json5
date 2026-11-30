@@ -1,0 +1,99 @@
+{
+	  // Optional: Path to WinSCP executable or folder
+  // Can be either:
+  //   - Full path to winscp.com: "C:\\Program Files\\WinSCP\\winscp.com"
+  //   - Folder path: "D:\\Progz\\dev\\WinSCP" (will append winscp.com automatically)
+  // If not provided, WinSCP will be searched in PATH and common installation locations
+  winscpPath: "C:\\Program Files (x86)\\WinSCP\\WinSCP.exe",
+
+  projects: [
+    {
+      name: "Wsync test",
+      localPath: "D:\\dev\\Wsync\\Wsync_test",
+      remotePath: "/www/dev_copy/Wsync_test",
+    },
+    {
+      name: "GBD",
+      localPath: "D:\\dev\\GBD",
+      remotePath: "/www/dev_copy/GBD",
+    },
+    {
+      name: "GSE",
+      localPath: "D:\\dev\\GSE",
+      remotePath: "/www/dev_copy/GSE",
+    },
+    {
+      name: "NPL",
+      localPath: "D:\\dev\\NPLFactory",
+      remotePath: "/www/dev_copy/NPLFactory",
+    },
+    {
+      name: "PAT",
+      localPath: "D:\\dev\\PAT",
+      remotePath: "/www/dev_copy/PAT",
+    },
+    {
+      name: "VIE",
+      localPath: "D:\\dev\\VIE",
+      remotePath: "/www/dev_copy/VIE",
+    },
+    {
+      name: "WAL",
+      localPath: "D:\\dev\\WAL",
+      remotePath: "/www/dev_copy/WAL",
+    },
+    {
+      name: "WAL2",
+      localPath: "D:\\dev\\WAL2",
+      remotePath: "/www/dev_copy/WAL2",
+    },
+  ],
+  ftp: {
+    host: "95.111.228.181",
+    port: 22,
+    username: "root",
+    password: "x5bO^#yot@qXN1",
+    passiveMode: false,
+    secure: true,
+  },
+
+    excludedExtensionsFromAnalysis: [],
+
+  // Extensions ignored from analysis AND sync
+  excludedExtensionsFromSync: [
+    "env",
+    "lock",
+    "log",
+    "npmrc", // Those are machine-specific files
+    "sql",
+    "sqlite",
+    "sqlite3",
+  ],
+
+  // Specific filenames to exclude from analysis (case insensitive)
+  excludedFilesFromAnalysis: ["readme.txt", ".ds_store", "thumbs.db", ".npmrc"],
+
+  // Specific filenames to exclude from both analysis and sync (case insensitive)
+  excludedFilesFromSync: [".npmrc", ".env"],
+
+  // Folders ignored during ANALYSIS only, to speed analysis up, even if they are sub-folders (but they will be synced anyway)
+  excludedFoldersFromAnalysis: [
+    "iac",
+    "common-slave",
+    "non-code-commited",
+    "public",
+    "assets",
+    "deployment",
+    "public",
+  ],
+
+  // Folders ignored from analysis AND sync, even if they are sub-folders
+  excludedFoldersFromSync: [
+    "mongodumps",
+    "out",
+    "output",
+    "output_dev",
+    "uploads", // for Orion! Avoid deleting newer uploaded images and documents from the server!
+    // "dist", No! Not dist, because I need it with Orion. Keep it commented out
+  ],
+}
